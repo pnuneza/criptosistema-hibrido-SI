@@ -120,6 +120,99 @@ def cifrar_mensaje(
     return paquete
 
 
+def cifrar_mensaje_con_pasos(
+    mensaje: str,
+    ruta_clave_privada_cliente: str = "keys/client_private.pem",
+    ruta_clave_publica_servidor: str = "keys/server_public.pem",
+) -> tuple:
+    """
+    Igual que cifrar_mensaje() pero también devuelve los pasos intermedios
+    para mostrarlos en el bot de Telegram de forma educativa.
+
+    Retorna:
+        (paquete, pasos) donde paquete es el dict con los 4 campos en Base64
+        y pasos es una lista de 5 dicts con nombre/emoji/descripcion/entrada/salida.
+    """
+    pasos = []
+
+    # PASO 1: SALT
+    mensaje_salteado = agregar_salt(mensaje)
+    pasos.append({
+        "nombre": "SALT con Timestamp",
+        "emoji": "🧂",
+        "descripcion": (
+            "Timestamp UTC concatenado al mensaje. Mensajes idénticos "
+            "producen criptogramas completamente distintos."
+        ),
+        "entrada": mensaje,
+        "salida": mensaje_salteado,
+    })
+
+    # PASO 2: FIRMA DIGITAL
+    firma = firmar_mensaje(mensaje_salteado, ruta_clave_privada_cliente)
+    pasos.append({
+        "nombre": "FIRMA DIGITAL (SHA-256 + RSA)",
+        "emoji": "✍️",
+        "descripcion": (
+            "Hash SHA-256 del mensaje+salt cifrado con RSA privada del cliente. "
+            "Garantiza autenticidad e integridad."
+        ),
+        "entrada": mensaje_salteado[:50] + ("…" if len(mensaje_salteado) > 50 else ""),
+        "salida": firma.hex()[:48] + "…",
+    })
+
+    # PASO 3: VIGENÈRE
+    texto_bytes = mensaje_salteado.encode("utf-8")
+    texto_vigenere = cifrar_vigenere(texto_bytes, CLAVE_VIGENERE)
+    pasos.append({
+        "nombre": "VIGENÈRE Modificado (mod 256)",
+        "emoji": "🔀",
+        "descripcion": (
+            f"C[i] = (M[i] + K[i mod n]) mod 256. "
+            f"Clave: '{CLAVE_VIGENERE[:12]}…'. Opera byte a byte con cualquier dato binario."
+        ),
+        "nota_entrada": "Mensaje+salt del paso 1 convertido a bytes hex:",
+        "entrada": texto_bytes.hex()[:48] + "…",
+        "salida": texto_vigenere.hex()[:48] + "…",
+    })
+
+    # PASO 4: AES-256
+    clave_aes = generar_clave_aes()
+    criptograma_aes, iv = cifrar_aes(texto_vigenere, clave_aes)
+    pasos.append({
+        "nombre": "AES-256 CBC",
+        "emoji": "🔒",
+        "descripcion": (
+            "Cifrado simétrico con clave de sesión aleatoria de 256 bits. "
+            "Modo CBC: cada bloque depende del anterior, sin patrones repetidos."
+        ),
+        "entrada": texto_vigenere.hex()[:48] + "…",
+        "salida": criptograma_aes.hex()[:48] + "…",
+    })
+
+    # PASO 5: RSA
+    clave_aes_cifrada = cifrar_con_rsa_publica(clave_aes, ruta_clave_publica_servidor)
+    pasos.append({
+        "nombre": "RSA (protege la clave AES)",
+        "emoji": "🗝️",
+        "descripcion": (
+            "La clave AES se cifra con la clave pública del servidor. "
+            "Solo el servidor puede recuperarla con su clave privada."
+        ),
+        "entrada": f"Clave AES: {clave_aes.hex()[:32]}…",
+        "salida": clave_aes_cifrada.hex()[:48] + "…",
+    })
+
+    paquete = {
+        "criptograma_aes":   base64.b64encode(criptograma_aes).decode(),
+        "iv":                base64.b64encode(iv).decode(),
+        "clave_aes_cifrada": base64.b64encode(clave_aes_cifrada).decode(),
+        "firma_digital":     base64.b64encode(firma).decode(),
+    }
+
+    return paquete, pasos
+
+
 def _separador() -> None:
     """Imprime una línea separadora para organizar la salida de consola."""
     print("\n" + "=" * 56)
