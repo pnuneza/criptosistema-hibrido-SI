@@ -137,10 +137,18 @@ python bot/telegram_bot.py
 
 | Comando | Descripción |
 |---------|-------------|
-| `/start` | Bienvenida y lista de comandos |
-| `/enviar <mensaje>` | Cifra y descifra el mensaje mostrando cada paso en consola |
-| `/demo` | Prueba automática con mensaje predefinido |
-| `/ayuda` | Explicación del flujo de cifrado |
+| `/start` | Muestra el menú principal con botones interactivos |
+| `/demo` | Prueba automática con mensaje predefinido; muestra todo el proceso en consola |
+| `/ayuda` | Explicación detallada de cada capa del algoritmo |
+
+### Flujos interactivos (via botones)
+
+| Botón | Flujo |
+|-------|-------|
+| 🔐 **Cifrar mensaje** | El bot solicita el mensaje y muestra el resultado cifrado con opción de ver la transformación paso a paso |
+| 🔓 **Descifrar mensaje** | El bot solicita el criptograma (JSON) y devuelve el mensaje original verificado con estado de firma |
+| 🔬 **Ver proceso completo** | Muestra cada uno de los 5 pasos con entrada, salida y explicación educativa |
+| ℹ️ **Sobre el algoritmo** | Explica brevemente cada capa de seguridad usada |
 
 La consola del servidor muestra el estado de cada paso del algoritmo, ideal para demostraciones con breakpoints.
 
@@ -182,4 +190,4 @@ La suite cubre 22 casos:
 
 ---
 
-*Proyecto universitario de criptografía — UCSM 2024*
+*Proyecto universitario de criptografía — UCSM 2026*
